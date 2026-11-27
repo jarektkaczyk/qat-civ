@@ -1,0 +1,9 @@
+[project]
+name = "qaciv"
+version = "0.1.0"
+description = "Real Qatar, the Civ way, built from public data"
+requires-python = ">=3.11"
+dependencies = []  # standard library only, on purpose
+
+[tool.uv]
+package = false
