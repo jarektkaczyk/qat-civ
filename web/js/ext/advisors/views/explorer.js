@@ -58,7 +58,7 @@ export function mount(ctx) {
         else focusRows(app, [row]);
       },
     });
-    root.appendChild(document.createRange().createContextualFragment(sourcesHtml(data, [f.source].filter(Boolean))));
+    root.appendChild(document.createRange().createContextualFragment(sourcesHtml(data, [].concat(f.source || []).filter(Boolean))));
     root.querySelector("[data-lens]")?.addEventListener("click", (e) => ctx.setLens(e.currentTarget.dataset.lens));
   }
   draw();

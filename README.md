@@ -9,7 +9,7 @@ A visualizer (not a game) that draws the **real** Qatar, the Civ way. The map op
 ## What is on the map
 
 - **The map.** The whole peninsula, the islands and the coast drawn from OpenStreetMap land polygons, with the Qetaifan islands, Lusail, Hamad International Airport and Hamad Port recognisable at close zoom.
-- **Doha and the towns.** 12 towns, 8 municipalities and 87 census zones with the 2020 census counts and a modelled 2025 population.
+- **Doha and the towns.** 11 towns, 8 municipalities and 87 census zones. The national figure is the newest monthly total, the municipalities show their 2025 figures and the zones the 2020 census.
 - **Lenses.** 25 lenses in five groups: people (density, women per 100 men, non-Qatari residents, median age), homes (apartments, villas, buildings under construction, sewer connections, household size), power and water (electricity and water use, business establishments), growth (population, electricity use and built-up land over time) and land and climate (built-up share, days of 45 C or more, summer highs, elevation, roads, farmland, tree cover).
 - **Layers.** Roads, the Doha Metro and tram, ports and airports, and landmarks (19: stadiums of the 2022 World Cup, forts, museums and archaeological sites), plus 15 power plants and solar parks.
 - **Animations.** Population from 2015 to 2025 and built-up land from 1975 to 2020.
@@ -36,11 +36,11 @@ The pipeline is standard-library Python. Sources live in `pipeline/sources/`, bu
 
 ## Data sources
 
-13 public sources, none needing an API key. The Almanac (Sources page) and `web/data/sources.json` give each one's publisher, licence, vintage and files. Main publishers:
+14 public sources, none needing an API key. The Almanac (Sources page) and `web/data/sources.json` give each one's publisher, licence, vintage and files. Main publishers:
 
 | Publisher | Used for |
 |---|---|
-| Planning and Statistics Authority (PSA), national data portal | Census 2020 by zone, housing, electricity and water use, establishments |
+| Planning and Statistics Authority (PSA), National Planning Council, national data portal | Monthly population, municipality population, censuses 2015 and 2020 by zone, housing, electricity and water use, establishments |
 | OCHA, from PSA outlines | Zone and municipality boundaries |
 | OpenStreetMap contributors (HOT, Overpass, FOSSGIS) | Coast, roads, metro and tram, ports, airports, landmarks |
 | WorldPop, European Commission JRC (GHSL) | Modelled population, built-up land |

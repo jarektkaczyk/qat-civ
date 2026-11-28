@@ -24,10 +24,10 @@ hex per cover group, 0-100), `tables`, `states` `[{fips, abbr, name, code}]`, `c
 
 ## states.json, counties.json, cities.json, nation.json
 
-* `states.json`: one entry per municipality in world order: `fips, abbr, name, population, population_year, area_km2, density, capitals, facts[{key, label, value, format}], zones[...], zone_count`.
+* `states.json`: one entry per municipality in world order: `fips, abbr, name, population, population_year, census_population, census_year, area_km2, density, capitals, facts[{key, label, value, format}], zones[...], zones_year, zone_count`. `population` is the newest yearly figure (Labour Force Survey); `census_population` adds up to the census total. `area_km2` is the official area of the census 2020 municipality table (total 11,636.8154 km2).
 * `counties.json`: `{vintage, fields[{key, label, format, unit, higher_is, source, description, level, group}], columns, rows}`, one row per zone in world order. Municipality-level columns repeat the municipality value.
-* `cities.json`: towns sorted by population: `id, name, full, states, kind, capital, x, y, cell, population, population_year, area_km2, density, growth, growth_years, zones, rule, footprint`. Population is the census population of `zones`.
-* `nation.json`: `{vintage, year, population_date, years, nation, stats[{key, label, value, format, color, icon, description}], home{x0,y0,x1,y1}, yields: [], industries: {}}`. `home` is the opening view (Doha).
+* `cities.json`: towns sorted by population: `id, name, full, states, kind, capital, x, y, cell, scope, population, population_year, area_km2, density, growth, growth_years, zones, rule, footprint`. With `scope` "zones" the population is the census population of `zones`; with `scope` "municipality" it is the sum of the newest yearly figures of the municipalities in `states` (Doha: Doha and Al Rayyan). `growth` is the census change 2015-2020: over the zones with both counts, or over the official municipality totals for a `scope` "municipality" town. `area_km2` comes from the official tables (zones: census 2015, whole km2; municipalities: census 2020) and is `null` for a town of several municipalities (Doha), with `density` `null` too.
+* `nation.json`: `{vintage, year, population_date, years, nation{population, census_population, municipalities_population}, stats[{key, label, value, format, color, icon, description, method}], home{x0,y0,x1,y1}, yields: [], industries: {}}`. `population` is the newest monthly total (`population_date` "YYYY-MM"). `home` is the opening view (Doha).
 
 ## lenses.json
 

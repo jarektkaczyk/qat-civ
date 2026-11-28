@@ -3,7 +3,7 @@
 //
 //   level = {id, label, noun, rows: [row], fields: [field], field(key), value(row, key)}
 //   row   = {key, name, sub, full, level, cells, box, v: {fieldKey: value}}
-//   field = {key, label, format, unit, source, description, lens?, group}
+//   field = {key, label, format, unit, source (an id or a list of ids), description, lens?, group}
 import { frameBox } from "./frame.js";
 import { t } from "../../../i18n.js";
 
@@ -68,30 +68,33 @@ export function buildData(app) {
 
   // --- municipalities --------------------------------------------------------------------------------------------
   const stateFields = [
-    F("population", t("Residents"), "int", { unit: t("people"), source: "qa_census2020", lens: "density" }),
-    F("area_km2", t("Area"), "float", { unit: "km2", source: "qa_geo_cod" }),
-    F("density", t("Residents per km2"), "int", { unit: t("people per km2"), source: "qa_census2020", lens: "density" }),
-    F("non_qatari_share", t("Non-Qatari residents (aged 10+)"), "pct", { source: "qa_census2020", lens: "non_qatari" }),
-    F("median_age", t("Median age"), "float", { unit: t("years"), source: "qa_census2020", lens: "age" }),
-    F("household_size", t("People per household"), "float", { source: "qa_census2020", lens: "household" }),
-    F("establishments", t("Establishments per 1,000 residents"), "float", { source: "qa_census2020", lens: "establishments" }),
+    F("population", t("Residents, {year}", { year: String(states[0]?.population_year ?? "") }), "int", { unit: t("people"), source: "qa_portal" }),
+    F("census_population", t("Residents, census 2020"), "int", { unit: t("people"), source: "qa_census2020" }),
+    F("area_km2", t("Area"), "float", { unit: "km2", source: "qa_portal" }),
+    F("density", t("Residents per km2, {year}", { year: String(states[0]?.population_year ?? "") }), "int", { unit: t("people per km2"), source: "qa_portal" }),
+    F("non_qatari_share", t("Non-Qatari residents (aged 10+), 2020"), "pct", { source: "qa_census2020", lens: "non_qatari" }),
+    F("median_age", t("Median age, 2020"), "float", { unit: t("years"), source: "qa_census2020", lens: "age" }),
+    F("household_size", t("People per household, 2020"), "float", { source: "qa_census2020", lens: "household" }),
+    F("establishments", t("Establishments per 1,000 residents, 2020"), "float", { source: "qa_census2020", lens: "establishments" }),
   ];
   const stateRows = states.map((s, i) => {
     const f = Object.fromEntries((s.facts || []).map((x) => [x.key, x.value]));
     const cells = stateCells.get(i) || [];
     return { key: s.abbr, name: s.name, sub: t("Municipality"), full: s.name, level: "states", ref: i, cells, box: cells.length ? boxOf(cells) : null,
-      v: { population: s.population, area_km2: s.area_km2, density: s.density, non_qatari_share: f.non_qatari_share ?? null, median_age: f.median_age ?? null, household_size: f.household_size ?? null, establishments: f.establishments ?? null } };
+      v: { population: s.population, census_population: s.census_population, area_km2: s.area_km2, density: s.density, non_qatari_share: f.non_qatari_share ?? null, median_age: f.median_age ?? null, household_size: f.household_size ?? null, establishments: f.establishments ?? null } };
   });
 
   // --- towns -----------------------------------------------------------------------------------------------------
   const townFields = [
-    F("population", t("Residents"), "int", { unit: t("people"), source: "qa_census2020", lens: "density" }),
-    F("area_km2", t("Area"), "float", { unit: "km2", source: "qa_census2020" }),
-    F("density", t("Residents per km2"), "int", { unit: t("people per km2"), source: "qa_census2020" }),
-    F("growth", t("Modelled change 2015-2025"), "pct", { source: "qa_worldpop", lens: "pop_change" }),
+    // A town's population is the census 2020 count of its zones, or the newest yearly figure of its municipalities.
+    F("population", t("Residents"), "int", { unit: t("people"), source: ["qa_census2020", "qa_portal"] }),
+    F("population_year", t("Year of the figure"), "text", {}),
+    F("area_km2", t("Area"), "float", { unit: "km2", source: "qa_portal" }),
+    F("density", t("Residents per km2"), "int", { unit: t("people per km2"), source: "qa_portal" }),
+    F("growth", t("Population change 2015-2020"), "signed", { source: "qa_portal", lens: "growth" }),
   ];
   const townRows = cities.map((c) => ({ key: c.id, name: c.name, sub: c.full, full: c.full, level: "towns", ref: c.id, cells: c.footprint || [c.cell], box: boxOf(c.footprint?.length ? c.footprint : [c.cell]), city: c,
-    v: { population: c.population, area_km2: c.area_km2, density: c.density, growth: c.growth } }));
+    v: { population: c.population, population_year: c.population_year == null ? null : String(c.population_year), area_km2: c.area_km2, density: c.density, growth: c.growth } }));
 
   const levels = {
     zones: level("zones", t("Census zones"), t("zone"), zoneRows, zoneFields),

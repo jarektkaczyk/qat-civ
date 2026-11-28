@@ -36,7 +36,7 @@ export function initPedia(data) {
       <p>${th(t("This is real Qatar, the Civ way. Every tile, town and number comes from public data, listed under {sources}."), { sources: `<i>${esc(t("Sources"))}</i>` })}</p>
       <h4>${esc(t("How it is built"))}</h4>
       <p>${esc(t("The country is projected (Albers equal-area) and cut into {cols} by {rows} hexes, each {size} km corner to corner. Each hex belongs to the municipality and census zone under its centre. Terrain comes from the elevation and land-cover samples inside each hex.", { cols: data.world.grid.cols, rows: data.world.grid.rows, size: num(data.world.grid.radius / (data.world.projection?.scale || 1), 1) }))}</p>
-      <p>${th(t("{towns} are the places named on the map, placed at the town itself. A town's population is the census population of the zones listed for it."), { towns: `<b>${esc(t("Towns"))}</b>` })}</p>
+      <p>${th(t("{towns} are the places named on the map, placed at the town itself. A town's population is the census population of the zones listed for it, or the newest yearly figure of the municipalities it covers."), { towns: `<b>${esc(t("Towns"))}</b>` })}</p>
       <h4>${esc(t("How to read it"))}</h4>
       <p><b>${esc(t("The map opens on Doha."))}</b> ${esc(t("The city is drawn with hexes of 0.4 km so that its census zones read as areas. Zoom out for the whole peninsula."))}</p>
       <p><b>${esc(t("Positions are schematic."))}</b> ${esc(t("A hex is under a kilometre wide, so a stadium or a station sits on the hex that holds it, not at its exact address. Coasts and borders follow the hexes."))}</p>
@@ -52,9 +52,10 @@ export function initPedia(data) {
     Places: () => `
       ${h2("terrain", "\u{1F5FA}\uFE0F", t("Places"))}
       <p>${esc(t("Click any land hex without a town to open its municipality. Qatar has 8 municipalities and {zones} census zones with outlines; the census tables (December 2020) give residents, buildings and housing for each zone.", { zones: data.world.counties.length }))}</p>
-      <p>${esc(t("The zone outlines are those of 2015 as published by OCHA from the Planning and Statistics Authority. Zones 8, 9, 10, 11, 59, 87, 88 and 89 have no outline; zone 19 has an outline but no residents in the tables. The outline file also holds a zone 99 with no census record, which is left out."))}</p>
+      <p>${esc(t("A municipality's population is the newest yearly figure of the Labour Force Survey (National Planning Council). The census figures of December 2020 are shown beside it and in the zone tables."))}</p>
+      <p>${esc(t("The zone outlines are those of 2015 as published by OCHA from the Planning and Statistics Authority. Zones 8, 9, 10, 11, 59, 87, 88 and 89 have no outline; zones 19, 60 and 62 have an outline but no residents in the tables. The outline file also holds a zone 99 with no census record, which is left out."))}</p>
       <h4>${esc(t("Towns"))}</h4>
-      <p>${esc(t("A town's population is the census population of its zones. Doha is the whole Doha municipality."))}</p>
+      <p>${esc(t("A town's population is the census population of its zones in December 2020. A town that covers whole municipalities takes their newest yearly figure. Population change compares the census of April 2015 with the census of December 2020."))}</p>
       ${(data.cities || []).map((c) => `<p><b>${esc(c.name)}</b> <span class="muted">${esc(c.rule || "")}</span></p>`).join("")}`,
     Landmarks: () => {
       const d = data.app?.data?.wonders;

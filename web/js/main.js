@@ -57,6 +57,8 @@ const PAN_LEAD = 0.6; // a pan that runs off the cache re-renders it shifted thi
 const DOUBLE_MS = 260;
 const SELECT_ANIM_MS = 33; // ~30 fps while a state's border highlight animates
 const isMobile = () => matchMedia("(max-width: 700px)").matches;
+// Shared links to towns that were merged or renamed: Al Rayyan is part of Doha, the Lusail banner is now Al Daayen.
+const CITY_RENAMED = { "QA-Al-Rayyan": "QA-Doha", "QA-Lusail": "QA-Al-Daayen" };
 
 async function main() {
     // No resources.json: the power plants are the energy extension's layer (energy.json); Qatar has no other resources.
@@ -644,7 +646,8 @@ async function main() {
       const lens = p.lens ? lensById.get(p.lens) || null : null;
       if (lens !== state.lens || state.band) setLens(lens);
       if (lens) dock.remember(lens.id);
-      const city = p.city ? cities.find((c) => c.id === p.city) : null;
+      const cityId = CITY_RENAMED[p.city] || p.city;
+      const city = cityId ? cities.find((c) => c.id === cityId) : null;
       const sIdx = p.state ? stateFromHash(p.state) : -1;
       stateHashRef = sIdx >= 0 ? { idx: sIdx, raw: p.state } : null;
       if (city) {

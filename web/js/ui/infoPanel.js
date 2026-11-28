@@ -20,13 +20,13 @@ export function factsHtml(facts) {
     .join("");
 }
 
-// " \u00b7 +3.4% 2015-2025" from growth / growth_years, empty when growth is missing (null means "not measured").
+// " \u00b7 +3.4% 2015-2020" from growth / growth_years, empty when growth is missing (null means "not measured").
 export function growthSpan(o) {
   if (!Number.isFinite(o?.growth)) return "";
   const yrs = Array.isArray(o.growth_years) && o.growth_years.length === 2 ? o.growth_years : null;
   const p = (g) => `${g >= 0 ? "+" : "\u2212"}${num(Math.abs(g * 100), 1)}%`;
   const period = yrs ? `${yrs[0]}\u2013${yrs[1]}` : t("the last few years");
-  const tip = t("Modelled population change {period}: {change}", { period, change: p(o.growth) });
+  const tip = t("Population change {period}: {change}", { period, change: p(o.growth) });
   return ` \u00b7 <span class="growth ${o.growth >= 0 ? "good" : "bad"}" title="${esc(tip)}">${p(o.growth)}${
     yrs ? ` <span class="since">${esc(period)}</span>` : ""}</span>`;
 }

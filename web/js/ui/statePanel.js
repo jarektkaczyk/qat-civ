@@ -22,7 +22,7 @@ export function openStatePanel(idx, ctx) {
     ? `<div class="city-list">${cities
         .map((c) => `<button class="city-row" data-city="${esc(c.id)}" title="${esc(c.full || c.name)}">
             <span class="cr-name">${isCapital(c) ? "\u2605 " : ""}${esc(c.name)}</span>
-            <span class="cr-pop">${popShort(c.population)}</span><span class="cr-go" aria-hidden="true">\u203a</span></button>`)
+            <span class="cr-pop">${popShort(c.population)}${c.population_year ? ` <span class="muted">${esc(String(c.population_year))}</span>` : ""}</span><span class="cr-go" aria-hidden="true">\u203a</span></button>`)
         .join("")}</div>`
     : `<p class="muted">${esc(t("No towns in this municipality's data."))}</p>`;
   const zones = (st.zones || [])
@@ -41,7 +41,7 @@ export function openStatePanel(idx, ctx) {
     headExtra: st.population != null ? popLine(st) : "",
     sections: [
       { title: t("At a glance"), html: factsHtml(facts) },
-      zones && { title: t("Largest census zones"), html: zones },
+      zones && { title: st.zones_year ? t("Largest census zones in {year}", { year: String(st.zones_year) }) : t("Largest census zones"), html: zones },
       { title: t("Towns"), html: cityRows },
     ],
     foot: "",

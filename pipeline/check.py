@@ -236,11 +236,14 @@ def check_nation(r: Report, nat) -> None:
     bad = [s for s in stats if not isinstance(s, dict) or not {"key", "label", "value", "format", "description"} <= s.keys()]
     if bad:
         r.fail(f"nation.json stats: {len(bad)} entries lack key, label, value, format or description")
+    census = nat["nation"].get("census_population")
     pop = nat["nation"].get("population")
-    if pop != CENSUS_TOTAL:
-        r.fail(f"nation.json: population {pop} is not the census total {CENSUS_TOTAL}")
+    if census != CENSUS_TOTAL:
+        r.fail(f"nation.json: census population {census} is not the census total {CENSUS_TOTAL}")
+    elif not isinstance(pop, int) or pop <= 0 or not nat.get("population_date"):
+        r.fail("nation.json: no dated national population")
     else:
-        r.ok(f"nation.json: {len(stats)} stats, census population {pop:,}")
+        r.ok(f"nation.json: {len(stats)} stats, population {pop:,} ({nat['population_date']}), census {census:,}")
 
 
 def check_cities(r: Report, cities, ctx) -> set | None:
@@ -274,12 +277,18 @@ def check_states(r: Report, states, ctx) -> None:
     if ctx and len(states) != len(ctx["states"]):
         r.fail(f"states.json: {len(states)} entries but world.json has {len(ctx['states'])} states")
         ok = False
-    total = sum(s.get("population") or 0 for s in states if isinstance(s, dict))
+    total = sum(s.get("census_population") or 0 for s in states if isinstance(s, dict))
     if total != CENSUS_TOTAL:
-        r.fail(f"states.json: municipalities add up to {total}, not the census total {CENSUS_TOTAL}")
+        r.fail(f"states.json: municipalities add up to {total} in the census, not the census total {CENSUS_TOTAL}")
+        ok = False
+    undated = [s.get("abbr") for s in states if isinstance(s, dict) and not s.get("population_year")]
+    if undated:
+        r.fail(f"states.json: municipalities without a population year: {_sample(undated)}")
         ok = False
     if ok:
-        r.ok(f"states.json: {len(states)} municipalities add up to {total:,}")
+        newest = sum(s.get("population") or 0 for s in states)
+        r.ok(f"states.json: {len(states)} municipalities add up to {total:,} (census) and {newest:,} "
+             f"({states[0].get('population_year')})")
 
 
 def check_lenses(r: Report, doc, ctx, source_ids) -> None:
@@ -383,16 +392,25 @@ def quality(r: Report, ctx, docs) -> None:
     if isinstance(cities, list) and isinstance(counties, dict) and "population" in counties["columns"]:
         k = counties["columns"].index("population")
         zone_pop = {row[counties["columns"].index("zone")]: row[k] for row in counties["rows"]}
+        states = docs.get("states.json") or []
+        muni_pop = {s.get("abbr"): s.get("population") for s in states if isinstance(s, dict)}
         for c in cities:
-            if c.get("kind") == "city":
+            if c.get("scope") == "municipality":
+                parts = [muni_pop.get(a) for a in c.get("states") or []]
+                want = sum(parts) if parts and None not in parts else None
+                if want != c["population"]:
+                    r.fail(f"town {c['id']}: population {c['population']} differs from its municipality ({want})")
                 continue
             tot = sum(zone_pop.get(z) or 0 for z in c.get("zones", []))
             if tot != c["population"]:
                 r.fail(f"town {c['id']}: population {c['population']} differs from its zones ({tot})")
-        r.ok("towns: population equals the sum of their census zones")
+        r.ok("towns: population equals the sum of their census zones, or their municipality's figure")
     if ctx and ctx.get("owner"):
         land = sum(1 for o in ctx["owner"] if o >= 0)
-        r.note(f"{land} land hexes of Qatar ({land * 0.4157:.0f} km2 of hexes; the official land area is 11,586 km2)")
+        states = docs.get("states.json") or []
+        official = sum(s.get("area_km2") or 0 for s in states if isinstance(s, dict))
+        r.note(f"{land} land hexes of Qatar ({land * 0.4157:.0f} km2 of hexes; the 8 municipalities cover "
+               f"{official:,.0f} km2 in the census 2020 table of the National Planning Council)")
 
 
 def _load(r: Report, web_dir: Path, name: str, required: bool):

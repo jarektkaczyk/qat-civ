@@ -1,8 +1,11 @@
 """Units of the map: municipalities (states.json), census zones (counties.json), towns (cities.json) and the national
-figures (nation.json). All population figures are the census of December 2020 unless a field says otherwise."""
+figures (nation.json). Zone figures are the census of December 2020. Municipality populations are the newest yearly
+figures of the Labour Force Survey; the national figure is the newest monthly total of the National Planning Council.
+Every population carries its year."""
 
 from __future__ import annotations
 
+import calendar
 import math
 
 from ..core.hexgrid import HexGrid
@@ -10,21 +13,33 @@ from ..core.store import load_interim, write_web
 from .grids import projection
 from .world import MUNICIPALITIES
 
-REQUIRES = ["_world", "_grids", "qa_geo_cod", "qa_census2020", "qa_portal", "qa_osm_hot"]
+REQUIRES = ["_world", "qa_geo_cod", "qa_census2020", "qa_portal", "qa_osm_hot", "qa_npc_population"]
 PRODUCES = ["states.json", "counties.json", "cities.json", "nation.json", "_units"]
 
-CENSUS_DATE = "2020-12-31"
+CENSUS_YEAR = 2020
 AGE_STARTS = [0, 1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75]
 AGE_KEYS = ["age_Under 1", "age_1 - 4"] + [f"age_{a} - {a + 4}" for a in range(5, 75, 5)] + ["age_+ 75"]
 
-# Towns: name, zones that make the town (census zone numbers; "Doha" is the whole municipality), the OSM place node
-# whose position the banner takes, and a one-line rule. A town's population is the census population of its zones.
+# Towns: name, zones that make the town (census zone numbers, or "muni:<code>[+<code>]" for a town that is one or more
+# whole municipalities), the OSM place node whose position the banner takes, and a one-line rule. A town's population
+# is the census population of its zones; a whole-municipality town takes the sum of its municipalities' newest yearly
+# figures.
+#
+# Doha is the city of two municipalities, Doha and Al Rayyan: in the census of 2020, 799,933 of Al Rayyan's 826,786
+# residents (97%) lived in zones 51 to 56, which join the built-up area of Doha (GHSL 2020: 61 of the 98 hex pairs
+# along the line between the two municipalities are built up on both sides). The banner carries the sum of the two
+# municipalities; both stay municipalities for the panels, the lenses and the hover. Its footprint (the hexes that
+# show where the town is) leaves out Al Rayyan's four outlying zones (DOHA_OUTSKIRTS) in the desert to the west.
+DOHA_OUTSKIRTS = {81, 83, 96, 97}  # Mebaireek, Al Karaana, Abu Samra, Sawda Natheel
 TOWNS = [
-    ("Doha", "muni:QAT006", "Doha", "The Doha municipality: every census zone of it."),
-    ("Al Rayyan", [51, 52, 53, 54, 55, 56], "Al Rayyan", "Zones 51 to 56, the built-up zones of the Al Rayyan municipality."),
-    ("Al Wakrah", [90, 91], "Al Wakrah", "Zones 90 and 91 (Al Wakrah, Al Wukair, Al Mashaf)."),
-    ("Umm Salal", [71], "Umm Salal Muhammad", "Zone 71."),
-    ("Lusail", [69, 70], "Lusail", "Zones 69 and 70 (Lusail, Al Daayen and the northern suburbs)."),
+    ("Doha", "muni:QAT006+QAT003", "Doha", "The Doha and Al Rayyan municipalities, one built-up city. 97% of Al "
+     "Rayyan's residents in the 2020 census lived in zones 51 to 56, which join Doha; the rest lived in Mebaireek, "
+     "Al Karaana, Abu Samra and Sawda Natheel. The city shows no area or density: the two municipalities reach far into "
+     "the desert."),
+    ("Al Wakrah", [90], "Al Wakrah", "Zone 90 (Al Wakra). Al Wukair and Al Mashaf (zone 91) are not part of it."),
+    ("Umm Salal", "muni:QAT007", "Umm Salal Muhammad", "The Umm Salal municipality (zone 71)."),
+    ("Al Daayen", "muni:QAT001", "Lusail", "The Al Daayen municipality (zones 69 and 70: Lusail, Al Kheesa, Umm Qarn and "
+     "the suburbs north of Doha). The banner stands at Lusail, which has no census figure of its own."),
     ("Al Khor", [74], "Al Khor", "Zone 74 (Simaisma, Al Jeryan, Al Khor)."),
     ("Al Shahaniya", [80], "Al-Shahaniya", "Zone 80."),
     ("Ras Laffan", [75], "Ras Laffan", "Zone 75 (Al Thakhira, Ras Laffan, Umm Birka)."),
@@ -56,12 +71,22 @@ def median_age(groups):
     return None
 
 
+def census_change(zone_rows):
+    """Population change from the census of 2015 to that of 2020 over the zones that have both counts; None if none."""
+    pairs = [(r["pop_2015"], r["population"]) for r in zone_rows if r.get("pop_2015") and r.get("population") is not None]
+    if not pairs:
+        return None
+    return round(sum(b for _, b in pairs) / sum(a for a, _ in pairs) - 1, 4)
+
+
 def build() -> None:
     world = load_interim("_world")
-    grids = load_interim("_grids")
     cod = load_interim("qa_geo_cod")
     census = load_interim("qa_census2020")
     portal = load_interim("qa_portal")
+    npc = load_interim("qa_npc_population")
+    lfs_year = portal["municipality_population"]["year"]
+    lfs_pop = portal["municipality_population"]["population"]
     osm = load_interim("qa_osm_hot")
     grid = HexGrid(**world["grid"])
     proj = projection(world)
@@ -71,7 +96,8 @@ def build() -> None:
     zone_muni = {z["zone"]: next(a for c, a, _ in MUNICIPALITIES if c == z["municipality"]) for z in zones}
     cz = census["zones"]
     pop_util = portal["utilities"]
-    pop_series = portal["population"]
+    pop_2015 = portal["population_2015"]
+    zone_area = portal["zone_area_km2"]
 
     # ---- zones ---------------------------------------------------------------------------------------------------
     rows = []
@@ -79,7 +105,7 @@ def build() -> None:
         n = str(z["zone"])
         c = cz.get(n, {})
         u = pop_util.get(n, {})
-        ps = pop_series.get(n, {})
+        p15 = pop_2015.get(n)
         area = z["area_km2"]
         pop = c.get("pop")
         el = u.get("electricity_kwh", {})
@@ -89,8 +115,8 @@ def build() -> None:
             "population": pop, "area_km2": area,
             "density": ratio(pop, area),
             "women_per_100_men": None if not c.get("pop_male") else round(100 * c["pop_female"] / c["pop_male"], 1),
-            "pop_2014": ps.get("2014"), "pop_2019": ps.get("2019"),
-            "growth": None if not ps.get("2014") or not ps.get("2019") else ps["2019"] / ps["2014"] - 1,
+            "pop_2015": p15,
+            "growth": None if not p15 or pop is None else pop / p15 - 1,
             "housing_units": c.get("units_total"),
             "apartment_share": ratio(c.get("units_apartment"), c.get("units_total")),
             "villa_share": ratio(c.get("units_villa"), c.get("units_total")),
@@ -101,7 +127,7 @@ def build() -> None:
             "electricity_growth": None if not el.get("2021") or not el.get("2025") else el["2025"] / el["2021"] - 1,
             "water_dam3_km2": None if not wa.get("2025") or not area else wa["2025"] / 1e3 / area,
         }
-        for key in ("population", "pop_2014", "pop_2019", "housing_units"):
+        for key in ("population", "pop_2015", "housing_units"):
             if row[key] is not None:
                 row[key] = int(row[key])
         # the hex nearest to the zone's centre among the zone's hexes
@@ -115,10 +141,13 @@ def build() -> None:
         m = census["municipalities"][code]
         groups = [m.get(k) for k in AGE_KEYS]
         age_total = m.get("age_total")
-        area = next(x["area_km2"] for x in cod["municipalities"] if x["code"] == code)
+        area = portal["municipality_area_km2"][code]  # NPC census 2020 table, not the COD outline
         pop = m.get("pop")
+        newest = lfs_pop[code]
         muni[abbr] = {
-            "code": code, "abbr": abbr, "name": name, "population": int(pop), "area_km2": area, "density": pop / area,
+            "code": code, "abbr": abbr, "name": name, "population": int(newest), "population_year": lfs_year,
+            "census_population": int(pop), "census_2015": portal["municipality_population_2015"].get(code),
+            "area_km2": area, "density": newest / area,
             "non_qatari_share": ratio(m.get("pop10_nonqatari"), m.get("pop10_all")),
             "median_age": median_age(groups),
             "under15_share": ratio(sum(groups[:4]), age_total),
@@ -137,8 +166,9 @@ def build() -> None:
          "Census 2020 residents divided by the area of the zone outline (which includes some shallow water and desert)."),
         ("women_per_100_men", "Women per 100 men", "float", "women per 100 men", "neutral", "People", "zone",
          "qa_census2020", "Census 2020 women divided by men in the zone."),
-        ("growth", "Population change 2014-2019", "signed", "change", "neutral", "People", "zone", "qa_portal",
-         "Annual population estimates of the Planning and Statistics Authority for the zone, 2019 against 2014."),
+        ("growth", "Population change 2015-2020", "signed", "change", "neutral", "People", "zone", "qa_portal",
+         "Census population of the zone in December 2020 against the census of April 2015 (Planning and Statistics "
+         "Authority)."),
         ("housing_units", "Housing units", "int", "units", "neutral", "Housing", "zone", "qa_census2020",
          "Housing units in the zone, census 2020."),
         ("apartment_share", "Apartments among housing units", "pct", "share of units", "neutral", "Housing", "zone",
@@ -179,47 +209,66 @@ def build() -> None:
     fields = [{"key": k, "label": lb, "format": fm, "unit": un, "higher_is": hi, "source": src, "description": ds,
                "level": lv, "group": gp} for k, lb, fm, un, hi, gp, lv, src, ds in FIELDS + muni_fields]
     # nearest hex per zone: for the banner-less Explorer to flash the zone
-    write_web("counties.json", {"vintage": "Census 2020 (zones, municipalities); KAHRAMAA 2021-2025; PSA estimates 2014-2019",
+    write_web("counties.json", {"vintage": "Census 2020 and census 2015 (zones, municipalities); KAHRAMAA 2021-2025",
                                 "fields": fields, "columns": cols, "rows": table})
 
     # ---- states.json -----------------------------------------------------------------------------------------------
-    pop_total = sum(m["population"] for m in muni.values())
+    pop_total = sum(m["census_population"] for m in muni.values())
     states = []
     for code, abbr, name in MUNICIPALITIES:
         m = muni[abbr]
         zs = [r for r in rows if r["state"] == abbr]
         zs_pop = sorted([r for r in zs if r["population"]], key=lambda r: -r["population"])
         states.append({
-            "fips": code[-2:], "abbr": abbr, "name": name, "population": m["population"], "population_year": 2020,
+            "fips": code[-2:], "abbr": abbr, "name": name, "population": m["population"], "population_year": lfs_year,
+            "census_population": m["census_population"], "census_year": CENSUS_YEAR,
             "area_km2": m["area_km2"], "density": round(m["density"], 1),
             "capitals": [{"name": SEATS[abbr], "role": "seat"}],
             "facts": [
-                {"key": "non_qatari_share", "label": "Non-Qatari residents (aged 10+)", "value": m["non_qatari_share"], "format": "pct"},
-                {"key": "median_age", "label": "Median age", "value": m["median_age"], "format": "years"},
-                {"key": "household_size", "label": "People per household", "value": m["household_size"], "format": "float"},
-                {"key": "establishments", "label": "Business establishments per 1,000 residents", "value": m["establishments_per_1000"], "format": "float"},
+                {"key": "census_population", "label": "Residents, census 2020", "value": m["census_population"], "format": "int"},
+                {"key": "non_qatari_share", "label": "Non-Qatari residents (aged 10+), 2020", "value": m["non_qatari_share"], "format": "pct"},
+                {"key": "median_age", "label": "Median age, 2020", "value": m["median_age"], "format": "years"},
+                {"key": "household_size", "label": "People per household, 2020", "value": m["household_size"], "format": "float"},
+                {"key": "establishments", "label": "Business establishments per 1,000 residents, 2020", "value": m["establishments_per_1000"], "format": "float"},
             ],
             "zones": [{"zone": r["zone"], "name": r["name"], "population": r["population"]} for r in zs_pop[:6]],
+            "zones_year": CENSUS_YEAR,
             "zone_count": len(zs),
         })
     write_web("states.json", states)
 
     # ---- cities.json -----------------------------------------------------------------------------------------------
     places = {p["name"]: p for p in osm["places"]}
-    wp15, wp25 = grids["pop"]["2015"], grids["pop"]["2025"]
     cities = []
     used_cells = set()
     for name, zsel, place, rule in TOWNS:
-        if isinstance(zsel, str):
-            code = zsel.split(":")[1]
-            zn = [z["zone"] for z in zones if z["municipality"] == code]
-            abbr = next(a for c, a, _ in MUNICIPALITIES if c == code)
+        whole = isinstance(zsel, str)
+        if whole:
+            codes = zsel.split(":")[1].split("+")
+            zn = [z["zone"] for z in zones if z["municipality"] in codes]
+            abbrs = [next(a for c, a, _ in MUNICIPALITIES if c == code) for code in codes]
         else:
             zn = zsel
-            abbr = zone_muni[zn[0]]
+            abbrs = [zone_muni[zn[0]]]
+        abbr = abbrs[0]
         zr = [next(r for r in rows if r["zone"] == z) for z in zn]
-        pop = sum(r["population"] or 0 for r in zr)
-        area = sum(r["area_km2"] for r in zr)
+        if whole:
+            pop, pop_year = sum(muni[a]["population"] for a in abbrs), lfs_year
+        else:
+            pop, pop_year = sum(r["population"] or 0 for r in zr), CENSUS_YEAR
+        mnames = [next(n for c, a, n in MUNICIPALITIES if a == x) for x in abbrs]
+        full = f"{name}, {mnames[0]} municipality" if len(mnames) == 1 else \
+            f"{name}, {' and '.join(mnames)} municipalities"
+        # Official areas: the municipality table of the 2020 census, or the zone table of the 2015 census (whole km2).
+        # A town of several municipalities is a city of built-up zones and desert zones: it shows no area or density.
+        if whole:
+            area = sum(muni[a]["area_km2"] for a in abbrs) if len(abbrs) == 1 else None
+            m15 = [muni[a]["census_2015"] for a in abbrs]
+            growth = None if None in m15 else round(sum(muni[a]["census_population"] for a in abbrs) / sum(m15) - 1, 4)
+        else:
+            za = [zone_area.get(str(z)) for z in zn]
+            area = None if None in za else sum(za)
+            growth = census_change(zr)
         p = places[place]
         x, y = proj(p["lon"], p["lat"])
         # banner cell: the land hex of Qatar nearest to the place, not used by an earlier town
@@ -238,16 +287,16 @@ def build() -> None:
         if best is None:
             continue
         used_cells.add(best)
-        zset = {zidx[z] for z in zn}
+        zset = {zidx[z] for z in zn if z not in DOHA_OUTSKIRTS or name != "Doha"}
         foot = [i for i in range(grid.size) if county[i] in zset]
-        w15, w25 = sum(wp15[i] for i in foot), sum(wp25[i] for i in foot)
         cities.append({
-            "id": f"QA-{name.replace(' ', '-')}", "name": name, "full": f"{name}, {next(n for c, a, n in MUNICIPALITIES if a == abbr)} municipality",
-            "states": [abbr], "kind": "city" if name == "Doha" else "town", "city_view": False, "metro": False,
-            "capital": name == "Doha", "x": round(x, 1), "y": round(y, 1), "cell": best, "scope": "zones",
-            "population": int(pop), "population_year": 2020, "area_km2": round(area, 1),
+            "id": f"QA-{name.replace(' ', '-')}", "name": name, "full": full,
+            "states": abbrs, "kind": "city" if name == "Doha" else "town", "city_view": False, "metro": False,
+            "capital": name == "Doha", "x": round(x, 1), "y": round(y, 1), "cell": best,
+            "scope": "municipality" if whole else "zones",
+            "population": int(pop), "population_year": pop_year, "area_km2": None if area is None else round(area, 1),
             "density": round(pop / area, 1) if area else None,
-            "growth": round(w25 / w15 - 1, 4) if w15 else None, "growth_years": [2015, 2025],
+            "growth": growth, "growth_years": [2015, CENSUS_YEAR],
             "zones": zn, "rule": rule, "footprint": foot[:2000],
             "yields": {}, "jobs": {},
         })
@@ -255,25 +304,30 @@ def build() -> None:
     write_web("cities.json", cities)
 
     # ---- nation.json -------------------------------------------------------------------------------------------------
-    wp25_total = sum(grids["pop"]["2025"])
+    latest = npc["latest"]
+    ly, lm = (int(x) for x in latest["month"].split("-"))
+    month = f"{calendar.month_name[lm]} {ly}"
+    muni_total = sum(m["population"] for m in muni.values())
     # Home view: the Doha metro area (lon 51.39 to 51.64, lat 25.19 to 25.46), in map km
     cs = [proj(lo, la) for lo in (51.39, 51.64) for la in (25.19, 25.46)]
     home = {"x0": round(min(c[0] for c in cs), 1), "y0": round(min(c[1] for c in cs), 1),
             "x1": round(max(c[0] for c in cs), 1), "y1": round(max(c[1] for c in cs), 1)}
     nation = {
         "home": home,
-        "vintage": "Census 2020 (Planning and Statistics Authority); WorldPop Global2 R2025A for 2025",
-        "year": 2020, "population_date": CENSUS_DATE,
-        "years": {"population": 2020},
-        "nation": {"population": pop_total, "growth": None},
+        "vintage": f"National Planning Council monthly population ({latest['month']}); Labour Force Survey {lfs_year} "
+                   f"(municipalities); Census 2020 (zones)",
+        "year": ly, "population_date": latest["month"],
+        "years": {"population": ly, "municipalities": lfs_year, "census": CENSUS_YEAR},
+        "nation": {"population": latest["population"], "census_population": pop_total,
+                   "municipalities_population": muni_total, "growth": None},
         "yields": [], "industries": {},
         "stats": [
-            {"key": "population", "label": "Residents", "value": pop_total, "format": "compact", "color": "#e8c46b",
-             "icon": "pop", "description": "Residents on the census night of December 2020.",
-             "method": "Census 2020 final results, Planning and Statistics Authority."},
-            {"key": "population_2025", "label": "Residents 2025 (modelled)", "value": round(wp25_total), "format": "compact",
-             "color": "#d98a2b", "icon": "pop", "description": "Residents in 2025, as modelled.",
-             "method": "WorldPop Global2 R2025A modelled population for 2025, constrained to built-up pixels and adjusted to the national total."},
+            {"key": "population", "label": f"Residents, {month}", "value": latest["population"], "format": "compact",
+             "color": "#e8c46b", "icon": "pop", "description": f"Residents of Qatar at the end of {month}.",
+             "method": f"Total population inside the State of Qatar at the end of {month}, the newest monthly figure "
+                       f"of the National Planning Council. The 8 municipalities add up to {muni_total:,} for "
+                       f"{lfs_year} (Labour Force Survey, a yearly figure) and the census zones to {pop_total:,} "
+                       f"(census of December 2020). The three totals have different dates, so they differ."},
             {"key": "zones", "label": "Census zones", "value": len([r for r in rows if r["population"]]), "format": "int",
              "color": "#8fc4d9", "icon": "g-land", "description": "Census zones with residents in the 2020 tables."},
         ],
@@ -281,7 +335,8 @@ def build() -> None:
     write_web("nation.json", nation)
     from ..core.store import save_interim
     save_interim("_units", {"zones": rows, "municipalities": muni})
-    print(f"    {len(rows)} zones, {len(states)} municipalities, {len(cities)} towns; census total {pop_total:,}")
+    print(f"    {len(rows)} zones, {len(states)} municipalities, {len(cities)} towns; census total {pop_total:,}; "
+          f"municipalities {lfs_year} {muni_total:,}; national {latest['month']} {latest['population']:,}")
 
 
 def check(web_dir):

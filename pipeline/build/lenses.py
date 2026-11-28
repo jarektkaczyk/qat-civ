@@ -1,6 +1,6 @@
 """Lenses: one value per hex for each metric, grouped for the lens dock.
 
-Zone metrics (Census 2020, PSA estimates, KAHRAMAA) take the value of the hex's census zone. Municipality metrics
+Zone metrics (Census 2020, census 2015, KAHRAMAA) take the value of the hex's census zone. Municipality metrics
 take the value of the hex's municipality. Gridded metrics (WorldPop, GHSL, WorldCover, ERA5-Land, OpenStreetMap,
 ETOPO) are read on the hex itself. Hexes outside Qatar and hexes without a published value are null.
 """
@@ -64,8 +64,10 @@ ZONE_LENSES = [
     ("electricity_growth", "growth", "Electricity use change 2021-2025", "Electricity change", "l-density", "\U0001F4C8",
      "change", "pct", "teal", "linear", "electricity_growth", "qa_portal",
      "Electricity used in 2025 against 2021 per census zone (KAHRAMAA). A zone with a new district shows a large rise."),
-    ("growth", "growth", "Population change 2014-2019", "Population change", "l-density", "\U0001F4C8", "change", "pct",
-     "teal", "linear", "growth", "qa_portal", "Annual population estimates of the Planning and Statistics Authority, 2019 against 2014."),
+    ("growth", "growth", "Population change 2015-2020", "Population change", "l-density", "\U0001F4C8", "change", "pct",
+     "teal", "linear", "growth", "qa_portal",
+     "Census population of December 2020 against the census of April 2015 (Planning and Statistics Authority). The "
+     "data portal labels the 2015 zone counts with the years 2015 to 2019; they are the 2015 census."),
 ]
 MUNI_LENSES = [
     ("non_qatari", "people", "Non-Qatari residents (aged 10+)", "Non-Qatari share", "l-foreign-born", "\U0001F30D",
@@ -87,14 +89,14 @@ NOTE_MUNI = "Per municipality (8 municipalities): every hex of a municipality sh
 LEGEND = {
     "density": ("Residents of the census zone per square kilometre, December 2020.", "Per census zone."),
     "women_per_100_men": ("Women for every 100 men in the census zone, December 2020.", "Per census zone."),
-    "apartments": ("Share of housing units that are apartments.", "Per census zone."),
-    "villas": ("Share of housing units that are villas.", "Per census zone."),
+    "apartments": ("Share of housing units that are apartments, December 2020.", "Per census zone."),
+    "villas": ("Share of housing units that are villas, December 2020.", "Per census zone."),
     "construction": ("Buildings under construction as a share of all buildings, December 2020.", "Per census zone."),
-    "sewer": ("Share of completed homes that are on the public sewer.", "Per census zone."),
+    "sewer": ("Share of completed homes that are on the public sewer, December 2020.", "Per census zone."),
     "electricity": ("Electricity used in 2025 per square kilometre.", "Per census zone."),
     "water": ("Water used in 2025 per square kilometre.", "Per census zone."),
     "electricity_growth": ("How much more or less electricity a zone used in 2025 than in 2021.", "Per census zone."),
-    "growth": ("Population change from 2014 to 2019.", "Per census zone."),
+    "growth": ("Population change from the 2015 census to the 2020 census.", "Per census zone."),
     "non_qatari": ("Share of residents aged 10 and over who are not Qatari, December 2020.", "Per municipality."),
     "age": ("Median age of residents, December 2020.", "Per municipality."),
     "household": ("People per private household, December 2020.", "Per municipality."),
@@ -104,12 +106,12 @@ LEGEND = {
     "builtup": ("Share of the hex covered by buildings and paving in 2020.", "Per hex of 0.42 km2."),
     "builtup_time": ("Share of the hex covered by buildings and paving; play the years from 1975 to 2020.", "Per hex of 0.42 km2."),
     "builtup_growth": ("Land built up between 2000 and 2020, as a share of the hex.", "Per hex of 0.42 km2."),
-    "hot_days": ("Summer days a year when the air reaches 45 C.", "Per hex of 0.42 km2."),
-    "summer_tmax": ("Average daily high from June to August.", "Per hex of 0.42 km2."),
+    "hot_days": ("Summer days a year when the air reaches 45 C, average of 2015 to 2026.", "Per hex of 0.42 km2."),
+    "summer_tmax": ("Average daily high from June to August, 2015 to 2026.", "Per hex of 0.42 km2."),
     "elevation": ("Height above sea level.", "Per hex of 0.42 km2."),
     "roads": ("Kilometres of main road per square kilometre.", "Per hex of 0.42 km2."),
-    "farmland": ("Share of the hex that is farmland.", "Per hex of 0.42 km2."),
-    "trees": ("Share of the hex covered by trees and shrubs.", "Per hex of 0.42 km2."),
+    "farmland": ("Share of the hex that is farmland, 2021.", "Per hex of 0.42 km2."),
+    "trees": ("Share of the hex covered by trees and shrubs, 2021.", "Per hex of 0.42 km2."),
 }
 
 
@@ -192,7 +194,7 @@ def build() -> None:
               "WorldPop modelled residents of 2025 on each hex (about 0.42 km2), adjusted to the national total.",
               "Gridded (hexes of 0.42 km2). A model, not a count: use the census lenses for exact figures.",
               lambda i: pop25[i] / hex_km2)
-    grid_lens("pop_change", "growth", "Residents added 2015-2025 per km2", "Residents added", "l-density", "\U0001F4C8",
+    grid_lens("pop_change", "growth", "Residents added 2015-2025 per km2 (modelled)", "Residents added (modelled)", "l-density", "\U0001F4C8",
               "people per km2", "float", "teal", "linear", "qa_worldpop",
               "Change in WorldPop modelled residents between 2015 and 2025, per km2 of hex.",
               "Gridded (hexes of 0.42 km2). Declines are shown at the low end of the scale.",
@@ -212,12 +214,12 @@ def build() -> None:
               lambda i: max(0.0, (b["2020"][i] - b["2000"][i]) / hexm2))
     grid_lens("hot_days", "land", "Days of 45 C or more, June to August", "Days of 45 C", "l-disasters", "\U0001F321",
               "days per summer", "float", "fire", "linear", "qa_climate",
-              "Mean number of days per summer (June to August, 2015 to 2025) on which the daily maximum air temperature at 2 m reached 45 C (ERA5-Land).",
+              "Mean number of days per summer (June to August, 2015 to 2026) on which the daily maximum air temperature at 2 m reached 45 C (ERA5-Land).",
               "Reanalysis on a 0.2 degree lattice (about 20 km), smoothed between points: it shows the gradient from the coast to the interior, not single streets.",
               lambda i: grids["hot45"][i])
     grid_lens("summer_tmax", "land", "Mean daily maximum, June to August", "Summer daily maximum", "l-disasters",
               "\U0001F321", "degrees C", "float", "fire", "linear", "qa_climate",
-              "Mean of the daily maximum air temperature at 2 m in June to August, 2015 to 2025 (ERA5-Land).",
+              "Mean of the daily maximum air temperature at 2 m in June to August, 2015 to 2026 (ERA5-Land).",
               "Reanalysis on a 0.2 degree lattice (about 20 km), smoothed between points.", lambda i: grids["summer_tmax"][i])
     grid_lens("elevation", "land", "Elevation", None, "l-disasters", "\u26f0", "m above sea level", "float", "dune",
               "linear", "qa_geo_etopo", "Land elevation from NOAA ETOPO 2022 (15 arc-second), mean at the hex.",
@@ -234,7 +236,7 @@ def build() -> None:
               "Gridded (hexes of 0.42 km2).", lambda i: (pct["forest"][i] + pct["shrub"][i]) / 100 if cover[i] else None)
 
     out = {
-        "vintage": "Census 2020; KAHRAMAA 2025; WorldPop R2025A; GHSL R2023A; WorldCover 2021; ERA5-Land 2015-2025; OpenStreetMap 2026-11",
+        "vintage": "Census 2020 and 2015; KAHRAMAA 2025; WorldPop R2025A; GHSL R2023A; WorldCover 2021; ERA5-Land 2015-2026; OpenStreetMap 2026-11",
         "groups": GROUPS, "lenses": lenses,
     }
     write_web("lenses.json", out)

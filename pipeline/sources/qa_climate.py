@@ -1,4 +1,4 @@
-"""ERA5-Land daily maximum temperature, June to August 2015 to 2025, on a 0.2 degree lattice over Qatar (Open-Meteo)."""
+"""ERA5-Land daily maximum temperature, June to August 2015 to 2026, on a 0.2 degree lattice over Qatar (Open-Meteo)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ API = "https://archive-api.open-meteo.com/v1/archive"
 LATS = [round(24.4 + 0.2 * k, 1) for k in range(10)]  # 24.4 to 26.2
 LONS = [round(50.7 + 0.2 * k, 1) for k in range(5)]  # 50.7 to 51.5 (0.1 degree is ERA5-Land's own grid; 0.2 keeps the
 POINTS = [(la, lo) for la in LATS for lo in LONS]  # request weight under the free limit)
-YEARS = list(range(2015, 2026))
+YEARS = list(range(2015, 2027))
 
 
 class QaClimate(Source):
@@ -24,7 +24,7 @@ class QaClimate(Source):
         license="Copernicus licence for ERA5-Land (CC BY 4.0 with attribution: 'Generated using Copernicus Climate "
         "Change Service information'); Open-Meteo.com serves it through a free endpoint that is for non-commercial use only; the data itself is CC BY 4.0, "
         "and a commercial rebuild needs a paid Open-Meteo plan or the Copernicus Climate Data Store.",
-        description="Daily maximum air temperature at 2 m for June to August of 2015 to 2025, at the points of a "
+        description="Daily maximum air temperature at 2 m for June to August of 2015 to 2026, at the points of a "
         "0.2 degree lattice (ERA5-Land itself is 0.1 degree, about 9 km). Hot days are the days a point reaches "
         "45 C or more; the map spreads each point over the hexes nearest to it.",
         used_for=["Hot days per year", "Summer daily maximum"],

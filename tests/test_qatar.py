@@ -5,7 +5,10 @@ import struct
 import unittest
 
 from pipeline.build import BUILDERS
-from pipeline.build.units import median_age, ratio
+import json
+from pathlib import Path
+
+from pipeline.build.units import census_change, median_age, ratio
 from pipeline.build.world import LandMask, short_name
 from pipeline.sources.qa_osm_land import clip_ring
 from pipeline.check import Report, check_lenses, check_nation, check_states
@@ -14,7 +17,11 @@ from pipeline.core.hexgrid import HexGrid
 from pipeline.sources import BY_ID
 from pipeline.sources._raster import read_window
 from pipeline.sources.qa_census2020 import MUNICIPALITIES, zone_table
+from pipeline.sources.qa_npc_population import figure, monthly
 from pipeline.sources.qa_osm_hot import gpkg_lines
+from pipeline.sources.qa_portal import lfs_population, municipality_areas, municipality_totals
+
+WEB = Path(__file__).resolve().parent.parent / "web" / "data"
 
 
 def tiff_u16(width, height, values):
@@ -148,6 +155,103 @@ class CheckTests(unittest.TestCase):
         check_lenses(r, {"vintage": "v", "groups": [{"id": "g", "name": "G"}], "lenses": [lens]},
                      {"n": 3, "owner": [0, 0, 0]}, {"s"})
         self.assertTrue(r.failed)
+
+
+class PopulationSourceTests(unittest.TestCase):
+    def test_figure_reads_any_thousands_separator(self):
+        self.assertEqual(figure("3,370,611"), 3370611)
+        self.assertEqual(figure("3.143,854"), 3143854)
+        self.assertEqual(figure("2.972.215"), 2972215)
+        self.assertIsNone(figure(""))
+
+    def test_monthly_keeps_population_rows_in_month_order(self):
+        items = [
+            {"IndicatorType": "Population", "Year": "2026", "Month": "3", "Value": "3,370,611"},
+            {"IndicatorType": "Population", "Year": "2025", "Month": "12", "Value": "3,214,609"},
+            {"IndicatorType": "Population", "Year": "2026", "Month": "10", "Value": ""},
+            {"IndicatorType": "CPI", "Year": "2026", "Month": "9", "Value": "107.5"},
+        ]
+        self.assertEqual(monthly(items), [{"month": "2025-12", "population": 3214609},
+                                          {"month": "2026-03", "population": 3370611}])
+
+    def test_lfs_takes_the_newest_complete_year(self):
+        names = ["Doha", "Al Rayyan", "Al Wakra", "Umm Salal", "Al Khor", "Al Shamal", "Al Daayen", "Al Sheehaniya"]
+        rows = [{"year": "2024", "municipality": n, "indicator": "Population", "count": 10} for n in names]
+        rows += [{"year": "2025", "municipality": n, "indicator": "Population", "count": 20} for n in names]
+        rows += [{"year": "2026", "municipality": "Doha", "indicator": "Population", "count": 30},
+                 {"year": "2025", "municipality": "Doha", "indicator": "Employed", "count": 5}]
+        year, pop = lfs_population(rows)
+        self.assertEqual(year, 2025)
+        self.assertEqual(pop["QAT006"], 20)
+        self.assertEqual(len(pop), 8)
+
+    def test_municipality_tables_read_every_spelling(self):
+        names = ["Doha", "Al Rayyan", "Al Wakra", "Umm Slal", "Al Khor & Althakira", "Al Shamal", "Al Daayen",
+                 "Al Sheehaniya"]
+        rows = [{"census_year": "2020", "municipality": n, "municipality_area_km_2": 1.5} for n in names]
+        rows.append({"census_year": "2010", "municipality": "Doha", "municipality_area_km_2": 9.0})
+        self.assertEqual(municipality_areas(rows)["QAT006"], 1.5)
+        ages = [{"years": "2015", "municipality": "Al Dayyan", "count": 4.0},
+                {"years": "2015", "municipality": "Al Dayyan", "count": 6.0},
+                {"years": "2020", "municipality": "Al Dayyan", "count": 99.0}]
+        self.assertEqual(municipality_totals(ages), {"QAT001": 10})
+
+    def test_census_change_uses_zones_with_both_counts(self):
+        rows = [{"pop_2015": 100, "population": 150}, {"pop_2015": None, "population": 40}, {"pop_2015": 100, "population": 50}]
+        self.assertEqual(census_change(rows), 0.0)
+        self.assertIsNone(census_change([{"pop_2015": None, "population": 5}]))
+
+
+@unittest.skipUnless((WEB / "cities.json").exists(), "web/data not built")
+class OfficialFigureTests(unittest.TestCase):
+    """The built files carry the official figures checked by hand (National Planning Council, data.gov.qa)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cities = {c["name"]: c for c in json.loads((WEB / "cities.json").read_text())}
+        cls.states = {s["abbr"]: s for s in json.loads((WEB / "states.json").read_text())}
+        cls.nation = json.loads((WEB / "nation.json").read_text())
+
+    def test_national_total_is_the_newest_monthly_figure(self):
+        # NPC Statistical Key Indicators: total population inside the State of Qatar, March 2026
+        self.assertEqual(self.nation["nation"]["population"], 3370611)
+        self.assertEqual(self.nation["population_date"], "2026-03")
+        self.assertEqual(self.nation["nation"]["census_population"], 2846118)
+        self.assertNotIn("population_2025", [s["key"] for s in self.nation["stats"]])
+
+    def test_municipalities_are_the_2025_labour_force_survey(self):
+        want = {"DO": 1375577, "RA": 893983, "WA": 300096, "US": 168148, "KH": 161329, "SM": 23005, "DA": 111282,
+                "SH": 186562}
+        self.assertEqual({k: s["population"] for k, s in self.states.items()}, want)
+        self.assertTrue(all(s["population_year"] == 2025 for s in self.states.values()))
+        self.assertEqual(sum(s["census_population"] for s in self.states.values()), 2846118)
+
+    def test_doha_is_the_city_of_doha_and_al_rayyan(self):
+        doha = self.cities["Doha"]
+        self.assertEqual(doha["population"], 1375577 + 893983)
+        self.assertEqual(doha["population_year"], 2025)
+        self.assertEqual(doha["states"], ["DO", "RA"])
+        self.assertNotIn("Al Rayyan", self.cities)
+        # census 2015 to 2020 over the two municipalities: (1,186,023 + 826,786) / (956,457 + 605,712) - 1
+        self.assertEqual(doha["growth"], 0.2885)
+        self.assertIsNone(doha["area_km2"])
+        self.assertIsNone(doha["density"])
+
+    def test_areas_are_the_official_tables(self):
+        # NPC census 2020 municipality table; census 2015 zone table (whole km2)
+        self.assertEqual(self.states["DO"]["area_km2"], 221.9322)
+        self.assertAlmostEqual(sum(s["area_km2"] for s in self.states.values()), 11636.8154, places=3)
+        self.assertEqual(self.cities["Al Wakrah"]["area_km2"], 76.0)
+        self.assertEqual(self.cities["Mesaieed"]["area_km2"], 133.0)
+        self.assertEqual(self.cities["Umm Salal"]["area_km2"], 317.8)
+
+    def test_towns_name_the_place_they_count(self):
+        self.assertEqual(self.cities["Al Wakrah"]["population"], 94272)  # census 2020, zone 90
+        self.assertEqual(self.cities["Al Wakrah"]["zones"], [90])
+        self.assertNotIn("Lusail", self.cities)
+        self.assertEqual(self.cities["Al Daayen"]["population"], 111282)
+        for c in self.cities.values():
+            self.assertEqual(c["growth_years"], [2015, 2020])
 
 
 if __name__ == "__main__":

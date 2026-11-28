@@ -20,10 +20,11 @@ export function openCityPanel(city, ctx) {
       : `<span class="chip">${esc(abbr)}</span>`))
     .join("");
 
+  // A city of several municipalities (Doha) has no area or density of its own: those rows are left out.
   const facts = [
     { label: "Area", value: city.area_km2, format: "float", unit: "km2" },
     { label: "Residents per km2", value: city.density, format: "int" },
-  ];
+  ].filter((f) => f.value != null);
   const zones = (city.zones || []).length;
   showPanel({
     kind: "city",
@@ -34,7 +35,7 @@ export function openCityPanel(city, ctx) {
     sub: `${esc(city.full || "")}${states ? `<div class="chips">${states}</div>` : ""}`,
     headExtra: popLine(city, growthSpan(city)),
     sections: [
-      { title: t("At a glance"), html: factsHtml(facts) },
+      facts.length && { title: t("At a glance"), html: factsHtml(facts) },
       zones && { title: t("Census zones"), html: `<p class="muted">${esc(t.plural(zones, { one: "{n} census zone: {list}", other: "{n} census zones: {list}" }, { n: int(zones), list: (city.zones || []).slice(0, 12).join(", ") + (zones > 12 ? ", ..." : "") }))}</p>` },
     ],
     foot: "",
