@@ -20,7 +20,6 @@ const ROWS = [
     [["/", `${MOD} K`], t("Search towns, municipalities and zones")],
     [["L", "Shift L"], t("Next or previous lens")],
     [[t("Legend")], t("Hover or drag the scale to show only that range")],
-    [["R"], t("Show or hide resources")],
   ]],
   [t("Panels"), [
     [["?"], t("This help")],

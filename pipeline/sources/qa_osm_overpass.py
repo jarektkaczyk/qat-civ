@@ -1,5 +1,5 @@
 """OpenStreetMap features that the HOT exports leave out, through the Overpass API: metro and tram lines and their
-stops, stadiums, power plants and the Ras Laffan port and industrial area."""
+stops, stadiums and the Ras Laffan port and industrial area."""
 
 from __future__ import annotations
 
@@ -19,8 +19,6 @@ QUERIES = {
     "transit_stops": f'[out:json][timeout:120];(node["railway"="station"]["station"~"subway|light_rail"]({BBOX});'
                      f'node["railway"="tram_stop"]({BBOX});node["public_transport"="station"]["subway"="yes"]({BBOX}););out tags;',
     "stadiums": f'[out:json][timeout:120];(nwr["leisure"="stadium"]["name"]({BBOX}););out tags center;',
-    "power": f'[out:json][timeout:120];(nwr["power"="plant"]({BBOX});nwr["power"="generator"]["generator:source"="solar"]'
-             f'["name"]({BBOX}););out tags center;',
     "ras_laffan": '[out:json][timeout:120];(nwr["landuse"~"^(industrial|port)$"](25.82,51.38,26.02,51.68);'
                   'nwr["harbour"="yes"](25.82,51.38,26.02,51.68);nwr["waterway"="dock"](25.82,51.38,26.02,51.68);'
                   'nwr["man_made"~"^(pier|breakwater)$"](25.82,51.38,26.02,51.68););out tags geom;',
@@ -30,13 +28,13 @@ QUERIES = {
 class QaOsmOverpass(Source):
     info = SourceInfo(
         id="qa_osm_overpass",
-        title="OpenStreetMap (Overpass API): metro and tram lines, stadiums, power plants",
+        title="OpenStreetMap (Overpass API): metro and tram lines, stadiums",
         publisher="OpenStreetMap contributors",
         homepage="https://www.openstreetmap.org/",
         license="ODbL 1.0 (Open Database License). (c) OpenStreetMap contributors",
         description="Doha Metro, Lusail tram and Education City tram lines with their route relations, the stadiums "
-        "(including the 2022 World Cup venues) and power plants.",
-        used_for=["Metro and tram lines and stops", "Stadium markers", "Power plants"],
+        "(including the 2022 World Cup venues).",
+        used_for=["Metro and tram lines and stops", "Stadium markers"],
     )
 
     def fetch(self, force=False):

@@ -121,8 +121,8 @@ class GpkgTests(unittest.TestCase):
 class RegistryTests(unittest.TestCase):
     def test_sources_and_builders_registered(self):
         self.assertGreaterEqual(len(BY_ID), 12)
-        self.assertTrue(all(s.startswith("qa_") for s in BY_ID))
-        for name in ("world", "grids", "units", "lenses", "infrastructure", "resources", "wonders", "catalog"):
+        self.assertTrue(all(s.startswith(("qa_", "energy_")) for s in BY_ID))
+        for name in ("world", "grids", "units", "lenses", "infrastructure", "energy", "wonders", "catalog"):
             self.assertIn(name, BUILDERS)
 
     def test_no_polish_leftovers(self):

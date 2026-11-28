@@ -8,7 +8,9 @@ import { icon, glyph as lensGlyph } from "../../ui/icon.js";
 import { hasIcon } from "../../icons.js";
 
 // Order, names and hint lines of the panel (the toggles keep their own ids in layers=).
-const layerRows = () => [];
+const layerRows = (app) => [
+  ...(app?.motion?.panelRows || []),
+];
 // lens: the lens a pick shows (its icon too); lenses: every lens that plays this time-lapse (ext/timelapse, ext/timeline).
 const lensRows = () => [
   { lens: "builtup_time", lenses: ["builtup_time"], label: t("Built-up land since 1975"), hint: t("How Doha and the towns grew, 1975 to 2020") },
@@ -52,7 +54,7 @@ export function installPanel(app) {
 
   function count() {
     const tg = toggles();
-    return layerRows().filter((r) => tg.get(r.id)?.on).length + (lensRows().some(lensOn) ? 1 : 0);
+    return layerRows(app).filter((r) => tg.get(r.id)?.on).length + (lensRows().some(lensOn) ? 1 : 0);
   }
 
   const row = (key, on, ig, label, hint) => `<button type="button" class="ml-row anim-row${on ? " on" : ""}" role="menuitemcheckbox"
@@ -68,7 +70,7 @@ export function installPanel(app) {
     if (pop.hidden) return;
     const focused = document.activeElement?.closest?.("[data-anim]")?.dataset.anim;
     const tg = toggles();
-    const layers = layerRows().filter((r) => tg.has(r.id));
+    const layers = layerRows(app).filter((r) => tg.has(r.id));
     const lenses = lensRows().filter(lensOk);
     pop.innerHTML =
       (layers.length ? `<div class="ml-head">${esc(t("On the map"))}</div>` +

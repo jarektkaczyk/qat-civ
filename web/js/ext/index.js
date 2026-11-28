@@ -6,7 +6,7 @@
 // motion/: the shared clock for animated layers (app.motion) and the Animations panel in the lens dock; it installs
 // first so the others can register on it.
 // zones/: census zone outlines and names. timeline/: time-lapse lenses (residents 2015-2025, built-up land 1975-2020).
-const MODULES = ["./credit/index.js", "./motion/index.js", "./advisors/index.js", "./coast/index.js", "./zones/index.js", "./layers/index.js", "./sites/index.js", "./timeline/index.js"];
+const MODULES = ["./credit/index.js", "./motion/index.js", "./energy/index.js", "./advisors/index.js", "./coast/index.js", "./zones/index.js", "./layers/index.js", "./sites/index.js", "./timeline/index.js"];
 
 export async function installExtensions(app, list = MODULES) {
   const loads = list.map((spec) => import(spec).then((m) => ({ m }), (err) => ({ err })));

@@ -45,7 +45,7 @@ export function initPedia(data) {
       <h4>${esc(t("Figures in the top bar"))}</h4>
       ${(data.nation.stats || []).map((x) => `<p><b>${esc(t(x.label))}</b> ${esc(t(x.method || x.description || ""))}</p>`).join("")}
       <h4>${esc(t("Controls"))}</h4>
-      <p>${esc(t("Drag, the arrow keys or WASD pan the map. Scroll, + and - or a double-click zoom. Click a town or a municipality to open it. Press / to search, L to change the lens, R to show or hide resources, ? for every shortcut and Esc to close."))}</p>
+      <p>${esc(t("Drag, the arrow keys or WASD pan the map. Scroll, + and - or a double-click zoom. Click a town or a municipality to open it. Press / to search, L to change the lens, ? for every shortcut and Esc to close."))}</p>
       <p>${th(t("The address bar always holds a link to what you are looking at. Use {share} to copy it or to download a picture."), { share: `<i>${esc(t("Share"))}</i>` })}</p>
       <h4>${esc(t("Credits"))}</h4>
       <p>${th(t("This map uses code from {link} under the MIT licence."), { link: ext("https://karpathy.ai/usaciv/", "usaciv") })}</p>`,
@@ -168,6 +168,7 @@ export function initPedia(data) {
         <a href="${esc(s.homepage)}" target="_blank" rel="noopener">${esc(t("homepage"))}</a></span></p>
         <table>${(s.files || []).map((f) => `<tr><td><code>${esc(f.url)}</code></td><td class="muted" style="white-space:nowrap">${esc(date((f.retrieved || "").slice(0, 10)))}<br>${esc(num((f.bytes || 0) / 1e6, 1))} MB</td></tr>`).join("")}</table>`).join("")}`,
   };
+  if (!data.resources?.types?.length) delete pages.Resources; // Qatar: the power plants are in Moving layers and the Map menu
   // Page ids stay English (other modules open pages by id); the nav shows the translated title.
   const TITLE = {
     "About this map": t("About this map"), Places: t("Places"), Landmarks: t("Landmarks"), Terrain: t("Terrain"),

@@ -36,7 +36,8 @@ hex per cover group, 0-100), `tables`, `states` `[{fips, abbr, name, code}]`, `c
 
 ## Optional files
 
-* `resources.json`: `types[]`, `items[]` (`id, type, name, value, status, operator, detail, year, ref, x, y, cell, zone, state`), `summary`, `rules`. Plants of 100 MW or more.
+* `energy.json` (builder `energy`): `version, iso3, techs, years, srcs, sources, vintage, coverage, plants {columns, rows}, national, recent, units, rules`. Rows are `[x, y, tech, mw, start, end, operating, src, name, cell, tz]`; `mw` is `null` when unknown. `national` is the Ember yearly series (capacity GW, share, TWh) and `recent` the newest 12 months of the monthly series (`null` when none). `units` sums the operating plants per municipality code. The two lenses `energy_capacity` and `energy_solar_wind` are added to `lenses.json` by the same builder. There is no `resources.json`.
+* Removed: `resources.json` (the optional contract line is gone). Plants of 100 MW or more were its content.
 * `infrastructure.json`: `roads [[cellA, cellB, class, name]]` (class 0 motorway and trunk, 1 primary and secondary), `rail [[cellA, cellB, tier]]` (tier 0 metro, 1 tram and light rail), `ports`, `airports`, `areas` (`{id, kind: airport|port|dock, name, rings, site}`), `lines` (`{kind: runway|pier|breakwater, pts}`), `road_lines` (`{cls 0|1, name, pts}`) and `rail_lines` (`{tier 0|1, name, pts}`) as true lines in map km that the browser draws instead of the hex links (so roads do not wave between hexes), `rules`, `vintage`, `sources`.
 * `wonders.json`: landmarks with `rule`, `kind`, `motif`, `cell`, `ref`; the rules are in the file. Mosques are never listed.
 * `coast.json`: `{vintage, sources, polygons: [[ring...]], rules}`; each ring is a flat `[x0, y0, x1, y1, ...]` in map km, from the OpenStreetMap land polygons. The browser paints land over sea hexes and sea over land hexes from it.
